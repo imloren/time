@@ -1,0 +1,24 @@
+package.json
+  s_5d9029ea52ee5b::t_f37179b1069ab4 23,26
+  s_5d9029ea52ee5b::t_b652881ae5f88d 24
+.bun-version
+  s_5d9029ea52ee5b::t_9955434efdb94c 1
+bun.lock
+  s_5d9029ea52ee5b::t_f7a6241072b95a 13-14,16,45,47,53,55,59,61,63,65,67,69,71,73,75,77,79,81,83,85,87,89,97,197-200
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "1835c6f9383d9dc16101f87c1341748cb6197723",
+  "prompts": {},
+  "sessions": {
+    "s_5d9029ea52ee5b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a23ac5-ed48-7c43-8217-4cbe461f1fa5",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Loren <x>"
+    }
+  }
+}
