@@ -1,5 +1,5 @@
-import { StrictMode, useEffect, useRef, useState } from 'react'
-import { createRoot } from 'react-dom/client'
+import { For, render } from '@solidjs/web'
+import { createEffect, createMemo, createSignal, onSettled } from 'solid-js'
 import './app.less'
 
 const CHAPTERS = [
@@ -15,11 +15,13 @@ const UNITS = [
   ['分', 'MINUTES'],
   ['秒', 'SECONDS'],
 ] as const
+const EQ_BARS = ['a', 'b', 'c', 'd'] as const
 const AUDIO_LABELS = {
   loading: ['正在加载', '正在加载音乐'],
   on: ['音乐已开启', '暂停音乐'],
   off: ['听见故事', '播放音乐'],
 } as const
+const STORY_AUDIO_URL = `${import.meta.env.BASE_URL}/story.mp3`
 
 async function shareStory() {
   const url = new URL(window.location.href)
@@ -45,10 +47,11 @@ async function shareStory() {
 }
 
 function App() {
-  const [now, setNow] = useState(Date.now)
-  const [notice, setNotice] = useState('')
+  const [now, setNow] = createSignal(Date.now())
+  const [notice, setNotice] = createSignal('')
+  let mainEl: HTMLElement | undefined
 
-  useEffect(() => {
+  onSettled(() => {
     let id: number
     const tick = () => {
       const t = Date.now()
@@ -56,8 +59,11 @@ function App() {
       id = window.setTimeout(tick, 1000 - (t % 1000))
     }
     tick()
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches)
-      return () => window.clearTimeout(id)
+    return () => window.clearTimeout(id)
+  })
+
+  onSettled(() => {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
     const io = new IntersectionObserver(
       (es) => {
         for (const e of es)
@@ -68,168 +74,190 @@ function App() {
       },
       { threshold: 0.15 }
     )
-    for (const el of document.querySelectorAll('[data-reveal]')) {
+    const targets = mainEl?.querySelectorAll('[data-reveal]') ?? []
+    for (const el of targets) {
       el.setAttribute('data-pending', '')
       io.observe(el)
     }
-    return () => {
-      window.clearTimeout(id)
-      io.disconnect()
-    }
-  }, [])
+    return () => io.disconnect()
+  })
 
   return (
-    <main className='page' id='our-story'>
-      <a className='skip' href='#first-hello'>
+    <main class='page' id='our-story' ref={mainEl}>
+      <a class='skip' href='#first-hello'>
         跳到我们的故事
       </a>
-      <section className='cover' aria-labelledby='cover-title'>
+      <section class='cover' aria-labelledby='cover-title'>
         <header>
-          <a className='brand' href='#our-story'>
+          <a class='brand' href='#our-story'>
             OUR STORY<span>始于二〇一五</span>
           </a>
           <nav aria-label='故事章节'>
-            {CHAPTERS.map((c, i) => (
-              <a key={c.id} href={`#${c.id}`}>
-                <span>0{i + 1}</span> {c.title}
-              </a>
-            ))}
+            <For each={CHAPTERS}>
+              {(c, i) => (
+                <a href={`#${c.id}`}>
+                  <span>0{i() + 1}</span> {c.title}
+                </a>
+              )}
+            </For>
           </nav>
         </header>
-        <div className='hero'>
-          <div className='orbits' aria-hidden='true' />
-          <p className='eyebrow'>A STORY STILL UNFOLDING</p>
-          <p className='script' aria-hidden='true'>
+        <div class='hero'>
+          <div class='orbits' aria-hidden='true' />
+          <p class='eyebrow'>A STORY STILL UNFOLDING</p>
+          <p class='script' aria-hidden='true'>
             Our story
           </p>
           <h1 id='cover-title'>我们的故事</h1>
-          <p className='sub'>从初见，到余生。</p>
-          <p className='date'>
-            <time dateTime='2015-09-04'>2015.09.04</time>
+          <p class='sub'>从初见，到余生。</p>
+          <p class='date'>
+            <time datetime='2015-09-04'>2015.09.04</time>
             <span aria-hidden='true' />
             未完待续
           </p>
         </div>
-        <div className='cover-foot'>
+        <div class='cover-foot'>
           <p>一段时光，两个人。</p>
-          <a className='begin' href='#first-hello'>
+          <a class='begin' href='#first-hello'>
             翻开故事<span aria-hidden='true'>↓</span>
           </a>
           <p>EVERY SECOND, TOGETHER.</p>
         </div>
       </section>
 
-      {CHAPTERS.map((c, i) => {
-        const s = Math.floor((now - c.ts) / 1000)
-        const parts = [Math.floor(s / 3600) % 24, Math.floor(s / 60) % 60, s % 60]
-        const next = CHAPTERS[i + 1]
-        return (
-          <section key={c.id} id={c.id} className='chapter' aria-labelledby={`${c.id}-title`}>
-            <div className='inner' data-reveal>
-              <div className='meta'>
-                <span>CHAPTER 0{i + 1}</span>
-                <time dateTime={c.date}>{c.date.replace(/-/g, '.')}</time>
-              </div>
-              <div className='body'>
-                <div className='story'>
-                  <span className='num' aria-hidden='true'>
-                    0{i + 1}
-                  </span>
-                  <p className='script'>{c.en}</p>
-                  <h2 id={`${c.id}-title`}>{c.title}</h2>
-                  <p className='quote'>{c.quote}</p>
+      <For each={CHAPTERS}>
+        {(c, i) => {
+          const totalSec = createMemo(() => Math.floor((now() - c.ts) / 1000))
+          const days = createMemo(() => Math.floor(totalSec() / 86400).toLocaleString('en-US'))
+          const parts = [
+            createMemo(() => String(Math.floor(totalSec() / 3600) % 24).padStart(2, '0')),
+            createMemo(() => String(Math.floor(totalSec() / 60) % 60).padStart(2, '0')),
+            createMemo(() => String(totalSec() % 60).padStart(2, '0')),
+          ] as const
+          const next = CHAPTERS[i() + 1]
+          return (
+            <section id={c.id} class='chapter' aria-labelledby={`${c.id}-title`}>
+              <div class='inner' data-reveal='true'>
+                <div class='meta'>
+                  <span>CHAPTER 0{i() + 1}</span>
+                  <time datetime={c.date}>{c.date.replace(/-/g, '.')}</time>
                 </div>
-                <div className='counter' role='timer'>
-                  <p className='cap'>{c.caption}</p>
-                  <p className='days'>
-                    <span>{Math.floor(s / 86400).toLocaleString('en-US')}</span>
-                    <span>天</span>
-                  </p>
-                  <div className='clock'>
-                    {UNITS.map(([u, label], k) => (
-                      <p key={u}>
-                        <span>{String(parts[k]).padStart(2, '0')}</span>
-                        <span>{u}</span>
-                        <span aria-hidden='true'>{label}</span>
-                      </p>
-                    ))}
+                <div class='body'>
+                  <div class='story'>
+                    <span class='num' aria-hidden='true'>
+                      0{i() + 1}
+                    </span>
+                    <p class='script'>{c.en}</p>
+                    <h2 id={`${c.id}-title`}>{c.title}</h2>
+                    <p class='quote'>{c.quote}</p>
+                  </div>
+                  <div class='counter' role='timer'>
+                    <p class='cap'>{c.caption}</p>
+                    <p class='days'>
+                      <span>{days()}</span>
+                      <span>天</span>
+                    </p>
+                    <div class='clock'>
+                      <For each={UNITS}>
+                        {([u, label], k) => (
+                          <p>
+                            <span>{parts[k()]()}</span>
+                            <span>{u}</span>
+                            <span aria-hidden='true'>{label}</span>
+                          </p>
+                        )}
+                      </For>
+                    </div>
                   </div>
                 </div>
+                <a class='next' href={next ? `#${next.id}` : '#to-be-continued'}>
+                  {next ? `下一章 · ${next.title}` : '故事还在继续'}
+                  <span aria-hidden='true'>↘</span>
+                </a>
               </div>
-              <a className='next' href={next ? `#${next.id}` : '#to-be-continued'}>
-                {next ? `下一章 · ${next.title}` : '故事还在继续'}
-                <span aria-hidden='true'>↘</span>
-              </a>
-            </div>
-          </section>
-        )
-      })}
+            </section>
+          )
+        }}
+      </For>
 
-      <footer className='ending' id='to-be-continued'>
-        <div data-reveal>
-          <p className='eyebrow'>THE BEST IS STILL TO COME</p>
-          <p className='script' aria-hidden='true'>
+      <footer class='ending' id='to-be-continued'>
+        <div data-reveal='true'>
+          <p class='eyebrow'>THE BEST IS STILL TO COME</p>
+          <p class='script' aria-hidden='true'>
             To be continued.
           </p>
           <h2>故事还在继续。</h2>
-          <p className='note'>每一秒，都是我们。</p>
+          <p class='note'>每一秒，都是我们。</p>
           <button type='button' onClick={() => void shareStory().then(setNotice)}>
             分享我们的故事<span aria-hidden='true'>↗</span>
           </button>
         </div>
-        <div className='colophon'>
+        <div class='colophon'>
           <span>始于初见，终于余生。</span>
           <a href='#our-story'>回到开头 ↑</a>
         </div>
       </footer>
       <MusicPlayer onNotice={setNotice} />
-      <Notice message={notice} setMessage={setNotice} />
+      <Notice message={notice()} setMessage={setNotice} />
     </main>
   )
 }
 
-function Notice({ message, setMessage }: { message: string; setMessage: (v: string) => void }) {
-  const [hovered, setHovered] = useState(false)
-  useEffect(() => {
-    if (!message) return
-    const id = hovered ? undefined : window.setTimeout(() => setMessage(''), 5000)
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setMessage('')
-    document.addEventListener('keydown', onKey)
-    return () => {
-      window.clearTimeout(id)
-      document.removeEventListener('keydown', onKey)
+function Notice(props: { message: string; setMessage: (v: string) => void }) {
+  const [hovered, setHovered] = createSignal(false)
+
+  createEffect(
+    () => [props.message, hovered()] as const,
+    ([message, isHovered]) => {
+      if (!message) return
+      const id = isHovered ? undefined : window.setTimeout(() => props.setMessage(''), 5000)
+      const onKey = (e: KeyboardEvent) => e.key === 'Escape' && props.setMessage('')
+      document.addEventListener('keydown', onKey)
+      return () => {
+        window.clearTimeout(id)
+        document.removeEventListener('keydown', onKey)
+      }
     }
-  }, [message, hovered, setMessage])
+  )
+
   return (
     <div
-      className='notice'
+      class='notice'
       role='status'
       aria-atomic='true'
-      data-visible={Boolean(message)}
+      data-visible={props.message ? 'true' : 'false'}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
     >
-      {message}
+      {props.message}
     </div>
   )
 }
 
-function MusicPlayer({ onNotice }: { onNotice: (msg: string) => void }) {
-  const ref = useRef<HTMLAudioElement | null>(null)
-  const [state, setState] = useState<'off' | 'loading' | 'on'>('off')
+function MusicPlayer(props: { onNotice: (msg: string) => void }) {
+  let audio: HTMLAudioElement | undefined
+  let starting = false
+  const [state, setState] = createSignal<'off' | 'loading' | 'on'>('off')
 
-  useEffect(() => {
+  onSettled(() => {
     let active = true
-    const a = new Audio('/time/story.mp3')
+    const a = new Audio(STORY_AUDIO_URL)
     a.loop = true
     a.volume = 0.45
-    a.onplay = () => setState('on')
-    a.onpause = () => setState('off')
-    a.onerror = () => {
-      setState('off')
-      onNotice('音乐暂时无法播放，请稍后重试。')
+    a.onplay = () => {
+      starting = false
+      setState('on')
     }
-    ref.current = a
+    a.onpause = () => {
+      starting = false
+      setState('off')
+    }
+    a.onerror = () => {
+      starting = false
+      setState('off')
+      props.onNotice('音乐暂时无法播放，请稍后重试。')
+    }
+    audio = a
     const events = ['click', 'touchend', 'keydown'] as const
     const remove = () => {
       for (const ev of events) window.removeEventListener(ev, unlock, true)
@@ -247,39 +275,40 @@ function MusicPlayer({ onNotice }: { onNotice: (msg: string) => void }) {
       active = false
       remove()
       a.pause()
-      ref.current = null
+      audio = undefined
     }
-  }, [onNotice])
+  })
 
   const toggle = async () => {
-    const a = ref.current
-    if (!a) return
-    if (state === 'on') return a.pause()
+    const a = audio
+    if (!a || starting) return
+    if (state() === 'on') return a.pause()
+    starting = true
     setState('loading')
     try {
       await a.play()
       setState('on')
     } catch {
       setState('off')
-      onNotice('音乐暂时无法播放，请稍后重试。')
+      props.onNotice('音乐暂时无法播放，请稍后重试。')
+    } finally {
+      starting = false
     }
   }
-  const [text, aria] = AUDIO_LABELS[state]
+
   return (
-    <div className='music'>
-      <span aria-hidden='true'>{text}</span>
+    <div class='music'>
+      <span aria-hidden='true'>{AUDIO_LABELS[state()][0]}</span>
       <button
         type='button'
-        aria-label={aria}
-        aria-pressed={state === 'on'}
-        disabled={state === 'loading'}
+        aria-label={AUDIO_LABELS[state()][1]}
+        aria-pressed={state() === 'on' ? 'true' : 'false'}
+        disabled={state() === 'loading'}
         onClick={() => void toggle()}
-        data-playing={state === 'on'}
+        data-playing={state() === 'on' ? 'true' : 'false'}
       >
-        <span className='eq' aria-hidden='true'>
-          {['a', 'b', 'c', 'd'].map((k) => (
-            <i key={k} />
-          ))}
+        <span class='eq' aria-hidden='true'>
+          <For each={EQ_BARS}>{() => <i />}</For>
         </span>
       </button>
     </div>
@@ -287,9 +316,4 @@ function MusicPlayer({ onNotice }: { onNotice: (msg: string) => void }) {
 }
 
 const rootEl = document.getElementById('root')
-if (rootEl)
-  createRoot(rootEl).render(
-    <StrictMode>
-      <App />
-    </StrictMode>
-  )
+if (rootEl) render(() => <App />, rootEl)

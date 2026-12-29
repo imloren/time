@@ -1,7 +1,8 @@
 {
   "compilerOptions": {
     "lib": ["DOM", "ES2020"],
-    "jsx": "react-jsx",
+    "jsx": "preserve",
+    "jsxImportSource": "@solidjs/web",
     "target": "ES2020",
     "noEmit": true,
     "skipLibCheck": true,

@@ -1,6 +1,6 @@
 import { defineConfig } from '@rsbuild/core'
 import { pluginLess } from '@rsbuild/plugin-less'
-import { pluginReact } from '@rsbuild/plugin-react'
+import { pluginSolid } from '@rsbuild/plugin-solid'
 
 export default defineConfig({
   html: {
@@ -21,5 +21,5 @@ export default defineConfig({
   output: {
     assetPrefix: '/time/',
   },
-  plugins: [pluginReact(), pluginLess()],
+  plugins: [pluginSolid(), pluginLess()],
 })
